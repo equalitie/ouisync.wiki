@@ -1,5 +1,3 @@
-# Cryptography in Ouisync
-
 This document describes the use of various cryptographic schemes in Ouisync for the purpose of security audit.
 
 This is a **work in progress**.
