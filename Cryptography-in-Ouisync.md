@@ -84,7 +84,7 @@ In ouisync two replicas can be connected to each other using more than one physi
 
 ### Initial handshake
 
-After a physical connection is established, the parties perform a simple initial handshake protocol: They start by exchanging the protocol version (currently one byte but will switch to use variable-width encoding in case we need more than 128 versions) and then exchanging their runtime ids. A **runtime id** is a randomly generated 128-bit byte string which is generated at ouisync startup and stored only in memory and so is not preserved across restarts. It is this runtime id that enables the multiplexing of multiple physical connection into one logical connection (all physical connections with the same runtime id belong to the logical connection) and also to prevent self-connections.
+After a physical connection is established, the parties perform a simple initial handshake protocol: They start by exchanging the protocol version (currently one byte but will switch to use variable-width encoding in case we need more than 128 versions) and then exchanging their runtime ids. A **runtime id** is a randomly generated 128-bit byte string which is generated at ouisync startup and stored only in memory and so is not preserved across restarts. It is this runtime id that enables the multiplexing of multiple physical connection into one logical connection (all physical connections with the same runtime id belong to the same logical connection) and also to prevent self-connections.
 
 Note this handshake is currently not encrypted as the data being exchanged is not considered sensitive. We might consider switching to use a simple unauthenticated encryption for it to at least prevent eavesdropping.
 
@@ -96,9 +96,9 @@ The actual communication involves exchanging messages which are encoded like thi
 [ public repository id ][ content length ][ content  ]                          
 [ 20 bytes             ][ 2 bytes        ][ variable ]
 ```
-"public repository id" is a hash of the repository id (will be explained later) and is used to assign the message to its logical channel. "content length" is big-endian encoded 16-bits unsigned integer and "content" is "content length" bytes long encrypted data (details explained later). The length being only 2 bytes means that maximum content length is 65536 bytes (64 kilobytes).  This is enough for any message type because the largest message type is the one carrying a block and blocks are only 32 kB.
+"public repository id" is a hash of the repository id (will be explained later) and is used to assign the message to its logical channel. "content length" is big-endian encoded 16-bits unsigned integer and "content" is "content length" bytes long encrypted data (details explained later). The length being only 2 bytes means that maximum content length is 65536 bytes (64 kilobytes). This is enough for any message type because the largest message type is the one carrying a block and blocks are only 32 kB.
 
-The public repository id and the content length are currently transmitted as cleartext. The reason is that the repository id is needed to route the message to the correct message channel and the content length is needed to read the whole message from the network socket so it can be passed to the decryption function. One way to improve this would be to encrypt them with a separate encryption key which would be local per physical connection or even logical connection. This is to be decided.
+The public repository id and the content length are currently transmitted as cleartext. The reason is that the repository id is needed to route the message to the correct message channel and the content length is needed to read the whole message from the network socket so it can be passed to the decryption function. One way to improve this would be to encrypt them with a separate encryption key which would be unique per physical connection or even logical connection. This is to be decided.
 
 ### Access levels
 
@@ -114,9 +114,9 @@ There are four different access levels to the repository:
 The **blind replica** access is granted by possession of **secret repository id** which is an unique, randomly generated 128-bit byte string. The **public repository id** mentioned earlier is computed as:
 
 ```
-public_repository_id = SHA3-256(secret_repository_id ++ "public-id")
+public_repository_id = TRUNCATE(SHA3-256(secret_repository_id ++ "public-id"), 20)
 ```
-Note the "public-id" is a literal string appended to the id in order to make the hash different from other hashes calculated from the same id.
+Note the "public-id" is a literal string appended to the id in order to make the hash different from other hashes calculated from the same id. The truncation to 20 bytes is so the public id can be used as-is as info-hash for DHT lookups. 
 
 The **reader replica** access is granted by possession of the **repository encryption key** mentioned in the Storage section.
 
